@@ -7,6 +7,7 @@ from app.database.mongodb import grid_fs
 class DocumentService:
 
     MIN_TEXT_LENGTH = 100
+    IMAGE_AREA_THRESHOLD = 0.10
 
     @staticmethod
     def get_file(file_id: str) -> bytes:
@@ -65,7 +66,36 @@ class DocumentService:
 
             text = cls.extract_page_text(page)
 
-            if len(text) >= cls.MIN_TEXT_LENGTH:
+            # Detectar imágenes relevantes por área ocupada
+            page_area = page.rect.width * page.rect.height
+            has_relevant_image = False
+
+            for image in page.get_images(full=True):
+
+                xref = image[0]
+
+                rects = page.get_image_rects(xref)
+
+                for rect in rects:
+
+                    image_area = rect.width * rect.height
+                    area_ratio = image_area / page_area
+
+                    print(
+                    f"Page {page.number + 1}: "
+                    f"image area = {area_ratio * 100:.2f}%"
+                    )
+
+                    if area_ratio >= cls.IMAGE_AREA_THRESHOLD:
+                        has_relevant_image = True
+                        break
+
+                if has_relevant_image:
+                    break
+
+            # Solo texto
+            if len(text) >= cls.MIN_TEXT_LENGTH and not has_relevant_image:
+
                 pages.append({
                     "page": page.number + 1,
                     "type": "text",
@@ -74,7 +104,28 @@ class DocumentService:
 
                 total_text_length += len(text)
 
+            # Texto + imagen relevante
+            elif has_relevant_image:
+
+                image_data = cls.render_page(page)
+
+                pages.append({
+                    "page": page.number + 1,
+                    "type": "hybrid",
+                    "content": {
+                        "text": text,
+                        "image": image_data
+                    }
+                })
+
+                if text:
+                    total_text_length += len(text)
+
+                image_pages += 1
+
+            # Sin suficiente texto → visión
             else:
+
                 image_data = cls.render_page(page)
 
                 pages.append({

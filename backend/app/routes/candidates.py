@@ -79,6 +79,11 @@ async def upload_resume(file: UploadFile = File(...)):
         )
 
     except Exception as e:
+        print("\n=== ERROR AI ===")
+        print(type(e).__name__)
+        print(str(e))
+        print("================\n")
+
         raise HTTPException(
             status_code=500,
             detail=f"Error analyzing resume: {str(e)}"
@@ -102,8 +107,8 @@ async def upload_resume(file: UploadFile = File(...)):
             detail=f"Error saving candidate: {str(e)}"
         )
     database_time = time.perf_counter() - start
-    
-    
+
+
     start = time.perf_counter()
 
     try:
@@ -195,7 +200,7 @@ def get_candidate_resume(candidate_id: str):
         file_obj = grid_fs.get(file_id)
         filename = resume_info.get("filename", "resume.pdf")
         content_type = resume_info.get("content_type", "application/pdf")
-        
+
         return FileResponse(
             file_obj,
             filename=filename,
